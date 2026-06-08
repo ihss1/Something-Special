@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Will you be my girlfriend?</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Lato:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#060003; }
+
+  #rose-canvas {
+    position:fixed; inset:0; width:100%; height:100%; z-index:10;
+    transition: opacity 1.6s ease;
+  }
+  #rose-canvas.fade-out { opacity:0; pointer-events:none; }
+
+  #question-screen {
+    position:fixed; inset:0; z-index:5;
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    background:radial-gradient(ellipse at 50% 38%, #220018 0%, #060003 65%);
+    opacity:0; transition:opacity 1.8s ease;
+    padding:2rem; pointer-events:none;
+  }
+  #question-screen.visible { opacity:1; pointer-events:all; }
+
+  .sparkles { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+  .sparkle  { position:absolute; background:#e8336a; border-radius:50%; animation:twinkle ease-in-out infinite; }
+  @keyframes twinkle {
+    0%,100%{ opacity:0; transform:scale(0.4); }
+    50%    { opacity:0.65; transform:scale(1); }
+  }
+
+  .heart-row {
+    font-size:2rem; margin-bottom:1.5rem;
+    animation:heartbeat 1.4s ease-in-out infinite;
+    color:#e8336a; letter-spacing:0.6rem;
+    text-shadow:0 0 18px rgba(232,51,106,0.8);
+  }
+  @keyframes heartbeat {
+    0%,100%{ transform:scale(1); }
+    14%    { transform:scale(1.18); }
+    28%    { transform:scale(1); }
+    42%    { transform:scale(1.12); }
+    56%    { transform:scale(1); }
+  }
+
+  .question-text {
+    font-family:'Playfair Display',serif;
+    font-size:clamp(2.2rem,7vw,4.4rem);
+    font-weight:700; color:#fff; text-align:center;
+    line-height:1.2; margin-bottom:0.6rem;
+    text-shadow:0 0 60px rgba(232,51,106,0.5);
+  }
+  .question-sub {
+    font-family:'Playfair Display',serif; font-style:italic;
+    font-size:clamp(1rem,2.5vw,1.4rem);
+    color:rgba(255,255,255,0.38); margin-bottom:3.5rem; text-align:center;
+  }
+
+  .buttons { display:flex; gap:1.5rem; flex-wrap:wrap; justify-content:center; }
+  .btn {
+    padding:1rem 3.2rem; font-size:1.1rem;
+    font-family:'Lato',sans-serif; font-weight:400;
+    letter-spacing:0.14em; text-transform:uppercase;
+    border:none; border-radius:50px; cursor:pointer; transition:all 0.35s ease;
+  }
+  .btn-yes {
+    background:linear-gradient(135deg,#e8336a,#b5174f); color:#fff;
+    box-shadow:0 0 36px rgba(232,51,106,0.5),0 5px 22px rgba(0,0,0,0.35);
+  }
+  .btn-yes:hover { transform:translateY(-4px) scale(1.06); box-shadow:0 0 60px rgba(232,51,106,0.8),0 10px 32px rgba(0,0,0,0.45); }
+  .btn-no  { background:transparent; color:rgba(255,255,255,0.42); border:1px solid rgba(255,255,255,0.2); }
+  .btn-no:hover { color:rgba(255,255,255,0.75); border-color:rgba(255,255,255,0.4); transform:translateY(-2px); }
+
+  #answer-screen {
+    position:fixed; inset:0; z-index:20;
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    background:radial-gradient(ellipse at 50% 40%,#1f0015 0%,#060003 65%);
+    opacity:0; transition:opacity 1.1s ease;
+    pointer-events:none; padding:2rem; text-align:center;
+  }
+  #answer-screen.visible { opacity:1; pointer-events:all; }
+
+  .floating-hearts { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+  .fheart { position:absolute; opacity:0; animation:floatUp ease-in forwards; }
+  @keyframes floatUp {
+    0%  { opacity:0; transform:translateY(0) scale(0.5); }
+    20% { opacity:1; }
+    80% { opacity:0.6; }
+    100%{ opacity:0; transform:translateY(-95vh) scale(1.3) rotate(25deg); }
+  }
+
+  .answer-big {
+    font-family:'Playfair Display',serif;
+    font-size:clamp(3.5rem,12vw,8rem); font-weight:700;
+    background:linear-gradient(135deg,#ff8fb5,#e8336a,#b5174f);
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+    background-clip:text; margin-bottom:1.2rem; line-height:1.1;
+    animation:popIn 0.6s cubic-bezier(0.17,0.89,0.32,1.28) both;
+  }
+  @keyframes popIn {
+    0%  { transform:scale(0.3); opacity:0; }
+    100%{ transform:scale(1);   opacity:1; }
+  }
+  .answer-msg {
+    font-family:'Playfair Display',serif; font-style:italic;
+    font-size:clamp(1.1rem,3vw,1.8rem);
+    color:rgba(255,255,255,0.7); line-height:1.65; max-width:560px;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="rose-canvas"></canvas>
+
+<div id="question-screen">
+  <div class="sparkles" id="sparkles"></div>
+  <div class="heart-row">♥ ♥ ♥</div>
+  <h1 class="question-text">Will you be<br>my girlfriend?</h1>
+]  <div class="buttons">
+    <button class="btn btn-yes" id="yesBtn" onclick="handleYes()">Yes ♥</button>
+    <button class="btn btn-no"  id="noBtn"  onclick="handleNo()">No</button>
+  </div>
+</div>
+
+<div id="answer-screen">
+  <div class="floating-hearts" id="floatingHearts"></div>
+  <div id="answerContent"></div>
+</div>
+
+<script>
+const canvas = document.getElementById('rose-canvas');
+const ctx    = canvas.getContext('2d');
+
+function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+resize();
+window.addEventListener('resize', () => { resize(); buildRoses(); });
+
+/* ── 8 colour palettes matching the flat-geometric style from the reference image ──
+   Each palette: [outerDark, outerMid, midPetal, innerPetal, budDark, budLight, highlight]
+*/
+const PALETTES = [
+  // Red (matches reference exactly)
+  { h:'red',    p:['#6b0d0d','#9e1515','#c41c1c','#d93030','#a01010','#cc2828','#e85555'] },
+  // Crimson / deep rose
+  { h:'crim',   p:['#5c0818','#8c1030','#b01840','#d02050','#8c0820','#b81838','#e04060'] },
+  // Hot pink
+  { h:'pink',   p:['#7a0858','#b01080','#d820a0','#ee40b8','#901068','#c01890','#f060c8'] },
+  // Blush / light pink
+  { h:'blush',  p:['#8a4050','#c07080','#dca0a8','#ecc0c8','#a05060','#cc8898','#f0d0d8'] },
+  // Peach / coral
+  { h:'peach',  p:['#7a2810','#b04020','#d06030','#ec8050','#902810','#bc5030','#f0a070'] },
+  // Yellow / golden
+  { h:'yell',   p:['#705010','#a07818','#c8a020','#e8c838','#886010','#b08820','#f0e060'] },
+  // Lavender / purple
+  { h:'purp',   p:['#300858','#581090','#7820b8','#9840d0','#401068','#6018a0','#b060e8'] },
+  // White / cream
+  { h:'white',  p:['#787878','#a8a8a8','#c8c8c8','#e0e0e0','#909090','#c0c0c0','#f8f8f8'] },
+];
+
+/* ── Draw one rose in the flat geometric style of the reference image ──
+   cx, cy = centre; r = radius; angle = rotation; pal = palette */
+function drawRose(cx, cy, r, angle, pal, alpha) {
+  const p = pal.p;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(angle);
+  ctx.globalAlpha = alpha;
+
+  // We work in a normalised -1..1 space scaled by r
+  const s = r; // scale factor
+
+  /* ── outermost back petals (5, large) ── */
+  function outerPetal(a, scale) {
+    ctx.save();
+    ctx.rotate(a);
+    ctx.beginPath();
+    // teardrop pointing outward
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(
+      -s*0.38*scale, -s*0.15*scale,
+      -s*0.45*scale, -s*0.7*scale,
+       0,            -s*0.9*scale
+    );
+    ctx.bezierCurveTo(
+       s*0.45*scale, -s*0.7*scale,
+       s*0.38*scale, -s*0.15*scale,
+       0,             0
+    );
+    ctx.fillStyle = p[0];
+    ctx.fill();
+    ctx.restore();
+  }
+  for (let i=0;i<5;i++) outerPetal((Math.PI*2/5)*i - Math.PI/2, 1);
+
+  /* ── second ring of petals (5, slightly smaller, rotated 36°) ── */
+  for (let i=0;i<5;i++) {
+    const a = (Math.PI*2/5)*i - Math.PI/2 + Math.PI/5;
+    ctx.save();
+    ctx.rotate(a);
+    ctx.beginPath();
+    ctx.moveTo(0,0);
+    ctx.bezierCurveTo(
+      -s*0.32, -s*0.12,
+      -s*0.38, -s*0.58,
+       0,      -s*0.76
+    );
+    ctx.bezierCurveTo(
+       s*0.38, -s*0.58,
+       s*0.32, -s*0.12,
+       0,       0
+    );
+    ctx.fillStyle = p[1];
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /* ── mid petals (5, tighter) ── */
+  for (let i=0;i<5;i++) {
+    const a = (Math.PI*2/5)*i - Math.PI/2;
+    ctx.save();
+    ctx.rotate(a);
+    ctx.beginPath();
+    ctx.moveTo(0, s*0.05);
+    ctx.bezierCurveTo(
+      -s*0.25, -s*0.05,
+      -s*0.28, -s*0.42,
+       0,      -s*0.55
+    );
+    ctx.bezierCurveTo(
+       s*0.28, -s*0.42,
+       s*0.25, -s*0.05,
+       0,       s*0.05
+    );
+    ctx.fillStyle = p[2];
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /* ── inner tight petals (5, rotated 36°) ── */
+  for (let i=0;i<5;i++) {
+    const a = (Math.PI*2/5)*i - Math.PI/2 + Math.PI/5;
+    ctx.save();
+    ctx.rotate(a);
+    ctx.beginPath();
+    ctx.moveTo(0, s*0.04);
+    ctx.bezierCurveTo(
+      -s*0.18, -s*0.04,
+      -s*0.2,  -s*0.3,
+       0,      -s*0.38
+    );
+    ctx.bezierCurveTo(
+       s*0.2,  -s*0.3,
+       s*0.18, -s*0.04,
+       0,       s*0.04
+    );
+    ctx.fillStyle = p[3];
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /* ── dark centre shadow ── */
+  ctx.beginPath();
+  ctx.arc(0, 0, s*0.22, 0, Math.PI*2);
+  ctx.fillStyle = p[4];
+  ctx.fill();
+
+  /* ── bud spiral (3 curved wedges) ── */
+  for (let i=0;i<3;i++) {
+    const a = (Math.PI*2/3)*i;
+    ctx.save();
+    ctx.rotate(a);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(
+      s*0.06,  -s*0.04,
+      s*0.14,  -s*0.16,
+      s*0.05,  -s*0.22
+    );
+    ctx.bezierCurveTo(
+     -s*0.04,  -s*0.16,
+     -s*0.08,  -s*0.05,
+      0,        0
+    );
+    ctx.fillStyle = p[5];
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /* ── bright centre dot ── */
+  ctx.beginPath();
+  ctx.arc(0, 0, s*0.09, 0, Math.PI*2);
+  ctx.fillStyle = p[6];
+  ctx.fill();
+
+  /* ── tiny specular highlight ── */
+  ctx.beginPath();
+  ctx.ellipse(-s*0.05, -s*0.05, s*0.04, s*0.025, -0.6, 0, Math.PI*2);
+  ctx.fillStyle = 'rgba(255,255,255,0.3)';
+  ctx.fill();
+
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+/* ── Scene ── */
+let roses = [];
+let petalParticles = [];
+let frame = 0, t = 0, animating = true;
+
+function buildRoses() {
+  roses = [];
+  const W = canvas.width, H = canvas.height;
+  const base = Math.min(W, H) * 0.13;
+  const cols = Math.ceil(W / (base * 0.85)) + 2;
+  const rows = Math.ceil(H / (base * 0.82)) + 2;
+
+  let delay = 0;
+  for (let row=0; row<rows; row++) {
+    for (let col=0; col<cols; col++) {
+      const offsetX = (row%2===0) ? 0 : base*0.42;
+      const r    = base * (0.8 + Math.random()*0.42);
+      const x    = -base*0.3 + col*base*0.85 + offsetX + (Math.random()-0.5)*base*0.28;
+      const y    = -base*0.3 + row*base*0.82 + (Math.random()-0.5)*base*0.22;
+      const pal  = PALETTES[Math.floor(Math.random()*PALETTES.length)];
+      roses.push({
+        x, y, r, pal,
+        angle:    (Math.random()-0.5)*0.7,
+        sway:     Math.random()*Math.PI*2,
+        swayAmp:  0.03 + Math.random()*0.055,
+        bloom:    0,
+        bloomSpd: 0.005 + Math.random()*0.009,
+        alpha:    0,
+        alphaSpd: 0.01 + Math.random()*0.015,
+        alphaTgt: 0.86 + Math.random()*0.14,
+        delay:    delay,
+      });
+      delay += 0.9; // frames between each rose blooming
+    }
+  }
+  roses.sort((a,b) => a.y - b.y);
+}
+
+function spawnPetal() {
+  const W = canvas.width;
+  const colors = ['#cc2222','#e85555','#f870cc','#d4b030','#c078e8','#f8b890','#f0d0d8','#c8c8c8'];
+  petalParticles.push({
+    x: Math.random()*W, y: -20,
+    vx: (Math.random()-0.5)*1.4, vy: 0.9+Math.random()*1.6,
+    rot: Math.random()*Math.PI*2, rotV: (Math.random()-0.5)*0.07,
+    size: 5+Math.random()*10,
+    color: colors[Math.floor(Math.random()*colors.length)],
+    alpha: 0.88,
+  });
+}
+
+function drawScene() {
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  // background
+  const bg = ctx.createRadialGradient(W/2,H/2,0, W/2,H/2,Math.max(W,H)*0.72);
+  bg.addColorStop(0,'#1a0010');
+  bg.addColorStop(1,'#060003');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0,0,W,H);
+
+  // roses
+  for (let i=0; i<roses.length; i++) {
+    const ro = roses[i];
+    if (frame < ro.delay) continue;
+    if (ro.bloom < 1) ro.bloom = Math.min(1, ro.bloom + ro.bloomSpd);
+    if (ro.alpha < ro.alphaTgt) ro.alpha = Math.min(ro.alphaTgt, ro.alpha + ro.alphaSpd);
+    const sway  = Math.sin(t*0.016 + ro.sway) * ro.swayAmp;
+    const r     = ro.r * (0.3 + 0.7*ro.bloom);
+    drawRose(ro.x, ro.y, r, ro.angle+sway, ro.pal, ro.alpha);
+  }
+
+  // petal particles
+  for (let i=petalParticles.length-1; i>=0; i--) {
+    const p = petalParticles[i];
+    p.x+=p.vx; p.y+=p.vy; p.rot+=p.rotV; p.alpha-=0.0025;
+    if (p.y > H+30 || p.alpha<=0) { petalParticles.splice(i,1); continue; }
+    ctx.save();
+    ctx.translate(p.x,p.y); ctx.rotate(p.rot);
+    ctx.globalAlpha = p.alpha;
+    ctx.beginPath();
+    ctx.ellipse(0,0,p.size*0.38,p.size*0.6,0,0,Math.PI*2);
+    ctx.fillStyle = p.color;
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+buildRoses();
+
+function animate() {
+  if (!animating) return;
+  frame++; t++;
+  if (frame%3===0) spawnPetal();
+  drawScene();
+  requestAnimationFrame(animate);
+}
+animate();
+
+setTimeout(() => {
+  canvas.classList.add('fade-out');
+  animating = false;
+  const qs = document.getElementById('question-screen');
+  setTimeout(() => { qs.classList.add('visible'); buildSparkles(); }, 400);
+}, 5500);
+
+function buildSparkles() {
+  const c = document.getElementById('sparkles');
+  for (let i=0;i<55;i++) {
+    const s = document.createElement('div');
+    s.className='sparkle';
+    const sz=2+Math.random()*5;
+    s.style.cssText=`width:${sz}px;height:${sz}px;left:${Math.random()*100}%;top:${Math.random()*100}%;animation-duration:${2+Math.random()*3.5}s;animation-delay:${Math.random()*4}s;`;
+    c.appendChild(s);
+  }
+}
+
+function handleYes() {
+  const qs=document.getElementById('question-screen');
+  qs.style.opacity='0'; qs.style.transition='opacity 0.8s ease'; qs.style.pointerEvents='none';
+  setTimeout(()=>{
+    document.getElementById('answerContent').innerHTML=`
+      <div class="answer-big">Yes!!! ♥</div>
+      <p class="answer-msg">You just made me the happiest person in the world.🌹</p>`;
+    document.getElementById('answer-screen').classList.add('visible');
+    launchHearts();
+  },850);
+}
+
+let noClicks=0;
+function handleNo() {
+  noClicks++;
+  const btn=document.getElementById('noBtn');
+  const yBtn=document.getElementById('yesBtn');
+  const dx=(Math.random()>0.5?1:-1)*(160+Math.random()*260);
+  const dy=(Math.random()>0.5?1:-1)*(80+Math.random()*160);
+  btn.style.transition='transform 0.45s cubic-bezier(0.25,0.46,0.45,0.94),opacity 0.45s';
+  btn.style.transform=`translate(${dx}px,${dy}px) rotate(${Math.random()*40-20}deg)`;
+  btn.style.opacity='0'; btn.style.pointerEvents='none';
+  const msgs=['Come on… Yes? ♥','Pretty please? 🌹','I know you want to 💕','Just say Yes! ♥','…Yes? 🥺'];
+  yBtn.textContent=msgs[Math.min(noClicks-1,msgs.length-1)];
+  yBtn.style.transform='scale(1.18)';
+  yBtn.style.boxShadow='0 0 80px rgba(232,51,106,0.95)';
+  setTimeout(()=>{
+    btn.style.transition=''; btn.style.transform=''; btn.style.opacity='0.4'; btn.style.pointerEvents='auto';
+  },1800);
+}
+
+function launchHearts() {
+  const syms=['♥','♡','❤','💕','🌹'];
+  const c=document.getElementById('floatingHearts');
+  for(let i=0;i<30;i++){
+    setTimeout(()=>{
+      const h=document.createElement('div');
+      h.className='fheart';
+      h.textContent=syms[Math.floor(Math.random()*syms.length)];
+      h.style.cssText=`left:${5+Math.random()*90}%;bottom:0;font-size:${1.2+Math.random()*2.2}rem;animation-duration:${3+Math.random()*3.5}s;`;
+      c.appendChild(h);
+    },i*180);
+  }
+}
+</script>
+</body>
+</html>
